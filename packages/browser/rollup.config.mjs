@@ -12,14 +12,23 @@ import postcssNesting from 'postcss-nesting'
 import cssnano from 'cssnano'
 import fs from 'fs'
 import path from 'path'
+import { builtinModules } from 'module'
 
 const WRITE_MANGLED_PROPERTIES = process.env.WRITE_MANGLED_PROPERTIES
 const nameCachePath = './terser-mangled-names.json'
 let nameCache = {}
 
+// Helper to check if a module is a Node.js builtin
+const isNodeBuiltin = (id) => {
+    if (!id) return false
+    // Handle both node: prefixed and non-prefixed builtins
+    const moduleName = id.replace(/^node:/, '')
+    return builtinModules.includes(moduleName) || id.startsWith('node:')
+}
+
 const plugins = (es5, noExternal) => [
     json(),
-    resolve({ browser: true }),
+    resolve({ browser: true, preferBuiltins: false }),
     typescript({ sourceMap: true, outDir: './dist', module: 'es2015' }),
     commonjs(),
     postcss({
@@ -336,6 +345,7 @@ const entrypointTargets = entrypoints.map((file) => {
                 ...(format === 'cjs' ? { exports: 'auto' } : {}),
             },
         ],
+        external: isNodeBuiltin,
         plugins: [...pluginsForThisFile, visualizer({ filename: `bundle-stats-${fileName}.html`, gzipSize: true })],
     }
 })
